@@ -1,7 +1,9 @@
 // Smart Hospital API Service Layer
 import { demoApiRequest } from "./demoApi";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+const rawApiBase = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const trimmedBase = rawApiBase.trim().replace(/\/+$/, "");
+const API_BASE_URL = trimmedBase.endsWith("/api") ? trimmedBase : `${trimmedBase}/api`;
 
 /**
  * Standard HTTP Request Wrapper with Auth Token injection
