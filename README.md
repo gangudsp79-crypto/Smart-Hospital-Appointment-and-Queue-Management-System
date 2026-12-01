@@ -107,10 +107,9 @@ Client runs on: **`http://localhost:5173`**
 
 ## Free deployment (Vercel + MongoDB Atlas)
 
-The project is configured for Vercel Hobby hosting: Vercel serves the React
-frontend and routes `/api/*` requests to the Express serverless function. The
-API connects to MongoDB Atlas, which offers a free shared database tier subject
-to its current limits.
+The project is configured for Vercel Hobby hosting with separate Vite and
+Express services routed under one domain. The API connects to MongoDB Atlas,
+which offers a free shared database tier subject to its current limits.
 
 1. Import this GitHub repository into Vercel and keep the repository root as
    the project root. Build, install, and output settings are in `vercel.json`.
