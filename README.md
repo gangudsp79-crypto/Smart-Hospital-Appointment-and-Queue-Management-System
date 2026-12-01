@@ -105,22 +105,30 @@ Client runs on: **`http://localhost:5173`**
    - 🗺️ **System Flow Visualizer**: View the live telemetry map illustrating how data flows between actors with zero data cross-contamination.
    - Back in **Patient Portal**: Open the **"My Health Records & Prescriptions"** tab to view your doctor notes, lab findings, and printable official prescription receipt.
 
-## Production deployment (Render)
+## Free deployment (Vercel + MongoDB Atlas)
 
-The repository includes a Render Blueprint that creates an Express API service
-and a static frontend. In Render, choose **New + → Blueprint**, connect this
-repository, and apply `render.yaml`.
+The project is configured for Vercel Hobby hosting: Vercel serves the React
+frontend and routes `/api/*` requests to the Express serverless function. The
+API connects to MongoDB Atlas, which offers a free shared database tier subject
+to its current limits.
 
-During setup, provide the following values in Render's environment-variable
-prompts (do not commit them to the repository):
+1. Import this GitHub repository into Vercel and keep the repository root as
+   the project root. Build, install, and output settings are in `vercel.json`.
+2. In Vercel project settings, add these environment variables for the
+   Production environment (and Preview if you use preview deployments):
+   - `MONGO_URI`: the MongoDB Atlas connection URI.
+   - `JWT_SECRET`: a randomly generated, private signing secret.
+   - `GOOGLE_CLIENT_ID`: the Google OAuth web client ID used by the API.
+   - `VITE_GOOGLE_CLIENT_ID`: the same client ID for the frontend build.
+   - `NODE_ENV`: `production`.
+3. Configure MongoDB Atlas network access so Vercel can connect. Serverless
+   deployments may require allowing connections from changing IP addresses;
+   use a dedicated database user with a strong password and minimum privileges.
+4. Add the deployed `https://<your-project>.vercel.app` origin to the Google
+   OAuth client's authorized JavaScript origins, then redeploy.
+5. Verify `/api/health`, Google sign-in, and the patient, doctor, lab, and
+   pharmacy workflows.
 
-- `MONGO_URI`: the production MongoDB connection URI. Allow the Render service
-  to connect in the MongoDB provider's network-access settings.
-- `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`: the same Google OAuth web
-  client ID.
-
-The Blueprint generates `JWT_SECRET` and connects the frontend and API URLs.
-After the services are created, add the deployed frontend origin to the
-authorized JavaScript origins for the Google OAuth client. Confirm that
-`/api/health` returns a successful response, then test sign-in and the patient,
-doctor, lab, and pharmacy workflows against the production database.
+Never commit production credentials or use real patient information in this
+demo. Free-tier services have usage and availability limits and are not a
+substitute for a compliant production healthcare deployment.
