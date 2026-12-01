@@ -13,9 +13,9 @@ const startServer = async () => {
         process.exit(1);
     }
 
-    app.listen(PORT, () => {
-        console.log(`[Server] Listening on port ${PORT}`);
-        console.log(`[Server] Health check: http://localhost:${PORT}/api/health`);
+    app.listen(PORT, "0.0.0.0", () => {
+        console.log(`[Server] Listening on 0.0.0.0:${PORT}`);
+        console.log(`[Server] Health check: http://localhost:${PORT}/health`);
     });
 };
 

@@ -825,7 +825,7 @@ async function verifyDoctorOtp({ hospitalId, mobileNumber, otp }) {
             department: doctor.department
         },
         process.env.JWT_SECRET || "smart_hospital_patient_auth_secret_key_2026_secure",
-        { expiresIn: "7d" }
+        { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
     );
 
     console.log(`[Doctor Auth] ${doctor.name} logged in successfully for ${doctor.hospitalName}`);

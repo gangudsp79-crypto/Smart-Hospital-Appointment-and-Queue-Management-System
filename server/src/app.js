@@ -10,25 +10,38 @@ const pharmacyRoutes = require("./modules/pharmacy/pharmacy.routes");
 const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
+
+const normalizeOrigin = (value) => (value ? value.trim().replace(/\/+$/, "") : "");
+
+const clientOrigins = (process.env.CLIENT_URL || "")
+    .split(",")
+    .map(normalizeOrigin)
+    .filter(Boolean);
+
 const vercelOrigins = [
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
     process.env.VERCEL_URL
-].filter(Boolean).map((host) => `https://${host}`);
+]
+    .filter(Boolean)
+    .map((host) => normalizeOrigin(`https://${host}`));
 
-const allowedOrigins = [
-    process.env.CLIENT_URL,
+const allowedOrigins = Array.from(new Set([
+    ...clientOrigins,
     ...vercelOrigins,
     "http://127.0.0.1:5173",
     "http://localhost:5173",
     "http://localhost:3000"
-].filter(Boolean);
+].filter(Boolean)));
 
 app.use(cors({
     origin: function (origin, callback) {
-        if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV === "development") {
+        const normalizedOrigin = normalizeOrigin(origin);
+        if (!origin || allowedOrigins.includes(normalizedOrigin) || process.env.NODE_ENV === "development") {
             callback(null, true);
         } else {
-            callback(new Error("CORS policy violation"));
+            const corsError = new Error(`CORS policy violation: origin '${origin}' is not allowed`);
+            corsError.statusCode = 403;
+            callback(corsError);
         }
     },
     credentials: true,
@@ -45,6 +58,21 @@ if (process.env.NODE_ENV !== "production") {
         next();
     });
 }
+
+app.get("/", (req, res) => {
+    res.status(200).json({
+        status: "ok",
+        service: "Smart Hospital & Queue Management API"
+    });
+});
+
+app.get("/health", (req, res) => {
+    res.status(200).json({
+        status: "ok",
+        service: "Smart Hospital & Queue Management API",
+        timestamp: new Date().toISOString()
+    });
+});
 
 app.get("/api/health", (req, res) => {
     res.status(200).json({
