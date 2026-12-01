@@ -1,0 +1,22 @@
+{
+  "name": "smart-hospital-appointment-and-queue-management-system",
+  "version": "2.4.0",
+  "description": "Smart Hospital Appointment & Queue Management System with Real-Time Telemetry, 10-Minute Prior Alert, Doctor OPD Desk, Online Diagnostic Lab, E-Prescriptions, and Pharmacy Ready Pickup Notifications.",
+  "scripts": {
+    "server": "cd server && npm run dev",
+    "client": "cd client && npm run dev",
+    "build:client": "cd client && npm run build",
+    "install:all": "cd server && npm install && cd ../client && npm install"
+  },
+  "keywords": [
+    "smart-hospital",
+    "queue-management",
+    "opd-tokens",
+    "telemetry",
+    "e-prescription",
+    "laboratory",
+    "pharmacy"
+  ],
+  "author": "Smart Hospital Systems",
+  "license": "MIT"
+}

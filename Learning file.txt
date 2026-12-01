@@ -1,0 +1,605 @@
+  
+//    ARCHITECTURE OF LOGIN SYSTEM     //  
+  
+  
+                 PATIENT
+                    |
+                    |
+             Opens Smart Hospital
+                    |
+                    v
+              LOGIN PAGE
+                    |
+                    |
+             Clicks Google Login
+                    |
+                    v
+             GOOGLE IDENTITY
+                SERVICES
+                    |
+                    |
+           Patient selects Google
+                Account
+                    |
+                    v
+           Google authenticates
+              the patient
+                    |
+                    |
+                    v
+           Google returns ID TOKEN
+                    |
+                    v
+             REACT FRONTEND
+                    |
+                    |
+           Sends ID token to backend
+                    |
+                    v
+           EXPRESS BACKEND
+                    |
+                    |
+          Google Auth Verification
+                    |
+                    v
+           Is Google token valid?
+                 /     \
+               No       Yes
+               |         |
+               v         v
+             Error    Extract Google
+                      User Information
+                           |
+                           v
+                    Check MongoDB
+                    for existing user
+                       /      \
+                     Yes       No
+                      |         |
+                      |         v
+                      |     Create User
+                      |         |
+                      +----+----+
+                           |
+                           v
+                    Generate JWT
+                    (if implemented)
+                           |
+                           v
+                    Send response
+                    to frontend
+                           |
+                           v
+                    Store JWT
+                    in browser
+                           |
+                           v
+                    Patient logged in
+                           |
+                           v
+                 Access protected APIs
+                           |
+                           v
+                  Backend verifies JWT
+                           |
+                           v
+                  Allow / Reject request
+
+
+---->  If the user clicks Google sign-in   <-----
+
+The functions run in this order:
+
+The Google widget handles the sign-in interaction. On success, 
+it calls handleGoogleSuccess(credentialResponse) in LoginPage.jsx.
+
+handleGoogleSuccess passes Google’s credential to loginWithGoogle(credential) 
+in useAuth.jsx.
+
+The hook sets the loading state and clears any previous error, then calls 
+authService.loginWithGoogle(credential) in authService.js.
+
+The service calls apiRequest("/auth/google", ...) in api.js. The browser sends a POST 
+request to /api/auth/google.
+
+On the server, server.js mounts the authentication routes at /api/auth. auth.routes.js 
+matches /google and calls handleGoogleLogin in auth.controller.js.
+
+handleGoogleLogin checks that the credential exists, then calls 
+authenticateGoogleUser(credential) in auth.service.js.
+
+authenticateGoogleUser asks google.js to verify the Google ID token, finds or creates 
+the patient, and generates a JWT.
+
+The server responds with { user, token }. The frontend service saves both to local storage,
+ and the hook updates its user and token state.
+
+React renders again. Since isAuthenticated is Boolean(user), AppRoutes.jsx now renders 
+the dashboard instead of the login page.
+
+If the Google widget reports an error, handleGoogleFailure displays an error. 
+If the server request fails, the hook records the error and the login page displays it in 
+its alert banner.
+
+In one line
+Google: Google widget → page handler → auth hook → auth service → API request → server route → controller → auth service → JWT + patient → save/update frontend state → dashboard.
+
+
+
+================================================================================
+//   ARCHITECTURE OF NEARBY HOSPITAL, SYMPTOM TRIAGE & DOCTOR MATCHING        //
+================================================================================
+
+
+                PATIENT (Logged In)
+                        |
+                        |
+            Navigates to "Find Nearby Hospital 
+                 & Doctor Match" Tab
+                        |
+                        v
+        ==================================
+        STEP 1: SELECT NEARBY HOSPITAL
+        ==================================
+                        |
+       Clicks "Detect Near By Location" / Searches City
+                        |
+                        v
+            REACT FRONTEND: HospitalSelector.jsx
+           (Calls navigator.geolocation.getCurrentPosition)
+                        |
+                        v
+             hospitalService.getNearbyHospitals(lat, lng)
+                        |
+                        v
+               apiRequest("/hospitals?lat=...&lng=...")
+                        |
+                        v
+             EXPRESS BACKEND: server.js -> hospital.routes.js
+                        |
+                        v
+             hospital.controller.js -> getNearbyHospitals
+                        |
+                        v
+             hospital.service.js -> getNearbyHospitals()
+                        |
+             Calculates Haversine Proximity Distance (km)
+             Sorts hospitals nearest first + bed availability
+                        |
+                        v
+             Response { data: hospitals[] } -> React re-renders
+                        |
+                        v
+             Patient clicks "Select Hospital & Proceed"
+                        |
+                        |
+        ==================================================
+        STEP 2: ENTER PATIENT DETAILS & SYMPTOMS/DISEASE
+        ==================================================
+                        |
+             REACT FRONTEND: SymptomDoctorMatcher.jsx
+                        |
+             Patient enters:
+             - Name, Age, Gender, Phone
+             - Problem / Disease Description:
+               (e.g., "Severe chest pain & palpitations")
+               OR clicks Quick Common Symptoms
+                        |
+                        v
+             REACT: handleSymptomsInputChange / QuickClick
+                        |
+                        v
+             doctorService.matchDoctors({ symptoms, hospitalId })
+                        |
+                        v
+             apiRequest("/doctors/match-symptoms", POST)
+                        |
+                        v
+             EXPRESS BACKEND: doctor.routes.js -> doctor.controller.js
+                        |
+                        v
+             symptomMatcher.service.js -> matchDepartmentBySymptoms()
+                        |
+                        +---> Analyzes keywords & symptoms taxonomy
+                        +---> Checks emergency red-flags (crushing pain -> Urgent)
+                        +---> Calculates match confidence (e.g. 96% Cardiology)
+                        |
+                        v
+             doctor.service.js -> matchDoctorsForPatient()
+                        |
+             Queries doctors at selected hospital matching department
+             Ranks doctors by specialty match, rating & wait time
+                        |
+                        v
+             Response { triageResult, doctors[] } -> React re-renders
+                        |
+                        |
+        ====================================================
+        STEP 3: MATCHED DOCTOR SELECTION & OPD TOKEN BOOKING
+        ====================================================
+                        |
+             Patient reviews recommended specialist doctor cards:
+             - Dr. Sarah Jenkins (Cardiology, Room 204)
+             - Current Token in Room (C-22)
+             - Next Available Token (C-25)
+             - Est. Waiting Time (~8 Mins)
+                        |
+                        v
+             Patient clicks "Confirm & Generate Live Queue Token"
+                        |
+                        v
+             appointmentService.bookAppointment(payload)
+                        |
+                        v
+             apiRequest("/appointments/book", POST, JWT Bearer Token)
+                        |
+                        v
+             EXPRESS BACKEND: appointment.routes.js (authMiddleware verified)
+                        |
+                        v
+             appointment.controller.js -> bookAppointment()
+                        |
+                        v
+             appointment.service.js -> bookAppointment()
+                        |
+                        +---> Generates Department Token (C-25)
+                        +---> Calculates queue position & wait time
+                        +---> Creates Appointment record in database
+                        +---> Updates patient.activeQueueToken in User model
+                        |
+                        v
+             Response { success: true, data: appointment, activeQueueToken }
+                        |
+                        v
+        ====================================================
+        STEP 4: REAL-TIME CONFIRMATION & LIVE QUEUE DASHBOARD
+        ====================================================
+                        |
+             1. React renders DigitalOpdTicket.jsx:
+                - Official OPD Pass with Barcode & QR Data
+                - Doctor Room Number & Consultation Ward
+                - Token C-25 with 10-Minute Alert Active
+                - Printable via window.print()
+                        |
+             2. Patient clicks "View Live OPD Queue Dashboard":
+                - PatientDashboard.jsx switches to Tab 1: Live Status
+                - Queue alert banner turns active: "Token C-25 is Next in Line!"
+                - Estimated wait time (~8 mins) countdown & room navigation
+
+
+
+--------------------------------------------------------------------------------
+---->  DETAILED STEP-BY-STEP FUNCTION EXECUTION FLOW  <-----
+--------------------------------------------------------------------------------
+
+1. DISCOVERING NEARBY HOSPITALS (STEP 1):
+----------------------------------------
+- Patient clicks "Detect Near By Location" in HospitalSelector.jsx.
+- The browser triggers navigator.geolocation.getCurrentPosition().
+- On receiving GPS coordinates { lat, lng }, handleDetectLocation() calls:
+    loadHospitals(coords, selectedCity, searchQuery)
+- Inside loadHospitals(), hospitalService.getNearbyHospitals(params) is executed.
+- In hospitalService.js, apiRequest("/hospitals?lat=...&lng=...") sends an HTTP GET request.
+- In server.js, express routes /api/hospitals to hospital.routes.js, which triggers:
+    hospitalController.getNearbyHospitals in hospital.controller.js.
+- hospital.controller.js extracts req.query and calls:
+    hospitalService.getNearbyHospitals({ lat, lng, city, search }) in hospital.service.js.
+- hospital.service.js calculates the distance from the patient to each hospital using the 
+  Haversine mathematical formula:
+    d = 2R * asin(sqrt(sin^2(dlat/2) + cos(lat1)*cos(lat2)*sin^2(dlon/2)))
+- Hospitals are sorted nearest-first (e.g. 0.6 km away, 2.8 km away) with emergency bed counts.
+- Controller sends back JSON { success: true, count, data: hospitals[] }.
+- In React, setHospitals(data) updates the state, causing the hospital cards grid to re-render.
+- When the patient selects a hospital, handleHospitalProceed(hospital) is called in PatientDashboard.jsx,
+  setting selectedHospital and advancing bookingStep to 2.
+
+
+2. SYMPTOM INTAKE & CLINICAL TRIAGE MATCHING (STEP 2):
+------------------------------------------------------
+- In SymptomDoctorMatcher.jsx, the patient enters their symptoms (e.g. "I have sharp chest pain and palpitations").
+- As the user types (or clicks a common problem chip like "Chest Pain"), handleSymptomsInputChange triggers:
+    runDoctorMatching(symptomsText)
+- runDoctorMatching calls:
+    doctorService.matchDoctors({ symptoms, hospitalId: selectedHospital.id })
+- In doctorService.js, an HTTP POST request is sent to /api/doctors/match-symptoms.
+- Express delivers this to doctor.controller.js -> matchDoctorsBySymptoms().
+- The controller invokes doctorService.matchDoctorsForPatient(...) in doctor.service.js.
+- doctor.service.js calls:
+    symptomMatcher.matchDepartmentBySymptoms(symptoms) in symptomMatcher.service.js.
+- symptomMatcher scans the patient's words against the clinical medical taxonomy:
+    * Scans for emergency red-flags ("crushing chest pain", "loss of consciousness").
+    * Calculates frequency and weighted keyword match for Cardiology, Neurology, Orthopedics, etc.
+    * Returns { primaryDepartment: "Cardiology", matchConfidence: 96, urgencyLevel: "NORMAL" }.
+- doctor.service.js queries doctors belonging to the selected hospital whose department matches "Cardiology".
+- Doctors are ranked by:
+    1. Specialty match (Cardiology first)
+    2. Patient review rating (highest first)
+- The server responds with { triageResult, matchedDepartment, doctors[] }.
+- In React:
+    * setTriageData(res.triageResult) displays the clinical recommendation banner.
+    * setMatchedDoctors(res.doctors) renders the doctor cards with their live OPD room, fee, and next token.
+    * setSelectedDoctor(res.doctors[0]) automatically pre-selects the top matching doctor.
+
+
+3. GENERATING REAL-TIME OPD QUEUE TOKEN & BOOKING (STEP 3):
+-----------------------------------------------------------
+- Patient clicks "Confirm & Generate Live Queue Token".
+- handleConfirmBooking() executes in SymptomDoctorMatcher.jsx.
+- It prepares the consultation payload:
+    {
+      hospitalId,
+      doctorId,
+      symptomsDescription,
+      patientName,
+      patientAge,
+      patientGender,
+      patientPhone,
+      bloodGroup
+    }
+- It calls appointmentService.bookAppointment(payload) in appointmentService.js.
+- In appointmentService.js, apiRequest("/appointments/book", ...) sends an authorized POST request
+  with Authorization: Bearer <JWT Token>.
+- In server.js, authMiddleware checks the JWT in the Authorization header:
+    * Decodes patient ID.
+    * Attaches req.user = patient.
+- appointmentController.bookAppointment(req, res) in appointment.controller.js passes control to:
+    appointmentService.bookAppointment(patientUser, req.body).
+- In appointment.service.js:
+    * Fetches official Hospital & Doctor documents to guarantee room number and fees.
+    * Generates the Token Number (e.g. C-25) based on the doctor's queue counter.
+    * Calculates queue position (e.g., 2 patients ahead) and estimated wait time (queuePosition * 4 mins).
+    * Creates the Appointment record in MongoDB (or in-memory cache).
+    * Updates the patient's activeQueueToken in the database so their live dashboard updates immediately.
+- The server returns HTTP 201 with:
+    { success: true, message: "Appointment booked...", data: appointment, activeQueueToken }
+- In PatientDashboard.jsx:
+    * handleAppointmentConfirmed(result.data, result.activeQueueToken) updates state.
+    * setConfirmedAppointment(appointment) renders DigitalOpdTicket.jsx (Step 3).
+    * dashboardData is synced with the new activeQueueToken.
+
+
+4. REAL-TIME QUEUE MONITORING & DIGITAL OPD TICKET:
+---------------------------------------------------
+- DigitalOpdTicket.jsx displays:
+    * Hospital name, address, and emergency phone.
+    * Big glowing Token Badge (e.g. "C-25").
+    * Room number ("Room 204, 2nd Floor, Wing B").
+    * Consulting Doctor ("Dr. Sarah Jenkins, MD, FACC").
+    * Symptoms summary.
+    * Simulated barcode and QR code verification.
+    * Print button (triggers window.print()).
+- When patient clicks "View Live OPD Queue Dashboard":
+    * handleViewLiveQueue() switches activeTab to "queue".
+    * The queue-alert-banner pulses: "Your Token C-25 is Next in Line! Current inside: C-22".
+    * The queue progress bar displays live pace (e.g., 82% complete).
+
+
+IN ONE LINE:
+-----------
+Hospital Selection: Geolocation GPS / City filter -> Haversine formula -> Sorted nearby hospitals.
+Symptom Triage: Patient describes disease -> Algorithmic triage -> Department & urgency classified.
+Doctor Matching: Department query -> Ranked specialist doctors -> Real-time room & token assignment.
+Booking & Queue: JWT API call -> MongoDB Appointment created -> Patient activeToken updated -> Live Queue tracking active.
+
+
+================================================================================
+//   ARCHITECTURE OF ADVANCED CLINICAL WORKFLOW & QUEUE ELIMINATION ENGINE     //
+================================================================================
+(Built with 10 Years Experienced Healthcare Systems Architecture)
+
+
+                                [ PATIENT ]
+                                     |
+                                     | (Books OPD Token C-25)
+                                     v
+                        ===========================
+                        STEP 1: PREDICTIVE QUEUE ETA 
+                        & 10-MINUTE PRIOR ALERT
+                        ===========================
+                                     |
+                    Queue Estimation Engine calculates:
+         waitMinutes = (patientTokenPos - currentRoomTokenPos) * 5 mins
+                                     |
+                        Is waitMinutes <= 10 mins?
+                                   /    \
+                                 No      Yes
+                                 |        |
+                                 |        v
+                         (Wait at Home)  [ 🔔 10-MINUTE PRIOR ALERT ]
+                                         - Web Audio API Synthesized Medical Chime
+                                         - Amber Flashing Push Banner
+                                         - "Token C-25 estimated in ~8 mins.
+                                            Please arrive at Room 204 lounge now!"
+                                         |
+                                         v
+                        ===========================
+                        STEP 2: DOCTOR OPD DESK & 
+                        CLINICAL CONSULTATION
+                        ===========================
+                                     |
+                       Dr. Sarah Jenkins (Room 204)
+                       examines patient:
+                       - Intake symptoms & Vitals (BP, Pulse, Temp, SpO2)
+                       - Records clinical diagnosis & examination notes
+                                     |
+                         Does patient need Lab Tests?
+                                   /    \
+                                 Yes     No
+                                 |        |
+                                 |        |
+        =========================+        |
+        |                                 |
+        v                                 |
+====================================      |
+STEP 3: ONLINE DIAGNOSTIC LAB ORDER       |
+& RESULT RETURN                           |
+====================================      |
+        |                                 |
+Doctor transmits digital requisition      |
+online to Diagnostic Laboratory           |
+(e.g., CBC, CRP, Chest X-Ray, Lipid)      |
+        |                                 |
+        v                                 |
+Diagnostic Lab Technician receives        |
+order online, processes specimen,         |
+enters numeric findings & normal ranges   |
+        |                                 |
+        v                                 |
+Lab Technician transmits completed report |
+online back to Dr. Sarah Jenkins          |
+        |                                 |
+        v                                 |
+Doctor reviews lab report online          |
+with patient in consultation room         |
+        |                                 |
+        +---------------------------------+
+        |
+        v
+======================================================
+STEP 4: ELECTRONIC PRESCRIPTION / TABLET RECEIPT
+& ZERO-QUEUE PHARMACY TRANSMISSION
+======================================================
+        |
+Doctor issues official E-Prescription:
+- Prescribes tablets (e.g., Atorvastatin 20mg 0-0-1, Pan 40mg 1-0-0)
+- Adds dosage schedule, duration (Days), and dietary instructions
+- Doctor signs and clicks "Transmit E-Prescription to Pharmacy Online"
+        |
+        v
+Prescription arrives instantly in Central Hospital Pharmacy online queue.
+(ELIMINATES PHYSICAL STANDING QUEUES AT PHARMACY COUNTERS)
+        |
+        v
+======================================================
+STEP 5: PHARMACY PACKAGING & PATIENT READY NOTIFICATION
+(*** OFFICIAL LIFECYCLE END POINT OF THE PROJECT ***)
+======================================================
+        |
+Pharmacy staff sees incoming order on dispensing screen:
+1. Pulls prescribed tablets from inventory shelves
+2. Checks off medication packaging checklist
+3. Seals tablets in sealed dispensing package
+4. Selects pickup counter (e.g., "Counter 2 - Express Dispense")
+5. Clicks "Notify Patient: Tablets Ready for Pickup"
+        |
+        v
+===================================================================
+🏁 PROJECT END POINT: REAL-TIME PICKUP NOTIFICATION SENT TO PATIENT
+===================================================================
+- Patient's mobile dashboard triggers audio alert + celebration banner:
+  "✅ Hello Robert Evans, your prescribed medicines are packaged and
+   ready for pickup at Counter 2 - Express Dispense!
+   Please show Token #C-25 to collect your tablets without waiting in queue!"
+        |
+        v
+======================================================
+STEP 6: STRICT PATIENT DATA ISOLATION & HEALTH RECORDS
+======================================================
+- Patient collects tablets at Counter 2.
+- All consultation reports, diagnoses, lab findings, and printable
+  prescription receipts are stored permanently in the Patient Portal.
+- Strict Zero-Leakage Data Isolation: Scoped strictly to patientId & MRN.
+  Patient A can NEVER access or view Patient B's medical history.
+
+
+--------------------------------------------------------------------------------
+-----> DETAILED FUNCTION-BY-FUNCTION CALL HIERARCHY (NEW CLINICAL ENGINE) <-----
+--------------------------------------------------------------------------------
+
+1. QUEUE ADVANCEMENT & 10-MINUTE ALERT DISPATCH:
+------------------------------------------------
+- In DoctorOpdDesk.jsx, doctor clicks "Call Next Token".
+- handleAdvanceQueue() calls:
+    clinicalService.advanceDoctorQueue("doc_sarah_jenkins")
+- In clinicalService.js, HTTP POST is sent to /api/appointments/doctor-queue/:doctorId/advance.
+- In server.js, appointment.routes.js calls advanceDoctorQueue() in appointment.controller.js.
+- In appointment.service.js, advanceDoctorQueue() executes:
+    * Updates doctor's currentTokenInRoom from C-21 -> C-22.
+    * Queries all waiting appointments for this doctor.
+    * For each patient:
+        patientsAhead = i
+        estimatedWaitMinutes = patientsAhead * 5 minutes
+    * If estimatedWaitMinutes <= 10 (and was WAITING):
+        - Changes status to CALLING_SOON.
+        - Invokes sendPatientNotification() in notification.service.js.
+        - Persists notification in MongoDB / memory.
+        - Updates patient's activeQueueToken in User model.
+- On the patient side, PatientDashboard.jsx polls /api/patient/dashboard:
+    * Detects queueAlert.isTenMinuteAlertActive === true.
+    * Invokes audioAlert.playTenMinuteChime() (Web Audio API harmonic chime).
+    * Renders high-visibility amber flashing alert banner:
+      "Your Token C-25 is Next in Line! Estimated wait: ~8 mins."
+
+2. CLINICAL CONSULTATION & DIAGNOSIS REPORT:
+--------------------------------------------
+- In DoctorOpdDesk.jsx, doctor enters:
+    * BP ("135/88 mmHg"), Pulse ("82 bpm"), Temp ("98.6 °F"), SpO2 ("98%")
+    * Diagnosis ("Suspected Coronary Angina")
+    * Clinical notes ("Heart sounds normal, advised lipid profile")
+- When doctor proceeds, clinicalService.submitConsultationReport(appointmentId, payload)
+  sends POST to /api/appointments/:id/consultation.
+- In appointment.service.js, recordConsultation():
+    * Updates appointment.consultationReport with vitals and diagnosis.
+    * Changes status to IN_CONSULTATION.
+
+3. ONLINE DIAGNOSTIC LAB ORDERING & RESULT TRANSMISSION:
+-------------------------------------------------------
+- If doctor checks "Requires Lab Tests" in DoctorOpdDesk.jsx:
+    * Selects Department ("Hematology & Pathology")
+    * Selects tests (["CBC", "CRP", "Lipid Profile"])
+    * Clicks "Transmit Lab Order Online".
+- Calls clinicalService.orderLabTests(payload) -> POST /api/labs/order.
+- In lab.service.js, createLabOrder():
+    * Generates LabOrder document in MongoDB/memory with structured tests.
+    * Sets appointment.status = "LAB_ORDERED".
+    * Dispatches notification to patient: "🔬 Lab Test Requested: Hematology & Pathology".
+- In LabTechnicianDesk.jsx:
+    * Lab technician sees incoming orders under Hematology.
+    * Enters quantitative test results (Hb: 14.4 g/dL, CRP: 3.8 mg/L).
+    * Enters technician certification remarks.
+    * Clicks "Approve & Transmit Report to Doctor".
+- Calls clinicalService.submitLabResults(orderId, payload) -> POST /api/labs/:id/results.
+- In lab.service.js, submitLabResults():
+    * Sets order.status = "COMPLETED".
+    * Updates appointment.status = "LAB_COMPLETED".
+    * Transmits notification to patient: "✅ Diagnostic Lab Report Completed".
+    * Originating doctor desk displays green alert: "Lab results returned online!".
+
+4. E-PRESCRIPTION DISPATCH & PHARMACY FULFILLMENT:
+--------------------------------------------------
+- In DoctorOpdDesk.jsx, doctor builds prescription:
+    * Atorvastatin 20mg (0-0-1 at bedtime for 30 days)
+    * Pantoprazole 40mg (1-0-0 before breakfast for 14 days)
+- Doctor clicks "Sign & Send E-Prescription to Pharmacy Online".
+- Calls clinicalService.prescribeMedications(payload) -> POST /api/pharmacy/prescribe.
+- In pharmacy.service.js, createPrescription():
+    * Creates Prescription document with unique digital Rx number (e.g. RX-2026-784192).
+    * Sets appointment.status = "SENT_TO_PHARMACY".
+    * Dispatches notification to patient: "💊 E-Prescription Transmitted to Pharmacy Online".
+- In PharmacyDesk.jsx:
+    * Pharmacist sees live prescription queue.
+    * Clicks "Start Packaging Tablets" (status -> PREPARING).
+    * Checks off tablet packaging checklist.
+    * Selects counter: "Counter 2 - Express Dispense".
+    * Clicks "Notify Patient: Tablets Ready for Pickup" (*** PROJECT END POINT ***).
+- Calls clinicalService.markPrescriptionReady(prescriptionId, counterNumber) -> POST /api/pharmacy/:id/ready.
+- In pharmacy.service.js, markPrescriptionReady():
+    * Sets prescription.status = "READY_FOR_PICKUP".
+    * Sets appointment.status = "READY_FOR_PICKUP".
+    * Dispatches high-priority notification to patient:
+      "✅ Medicines Ready at Counter 2 - Express Dispense! Please show Token #C-25 to collect."
+
+5. STRICT PATIENT DATA ISOLATION & MEDICAL RECORDS:
+---------------------------------------------------
+- In PatientDashboard.jsx, patient clicks "My Health Records & Prescriptions" tab.
+- MedicalRecordsView.jsx executes clinicalService.getPatientMedicalRecords().
+- In patient.routes.js:
+    * Verifies JWT Bearer token via authMiddleware -> req.user.id.
+    * Queries appointmentService.getPatientAppointments(req.user.id).
+    * Queries labService.getPatientLabOrders(req.user.id).
+    * Queries pharmacyService.getPatientPrescriptions(req.user.id).
+    * Returns strictly scoped bundle for this patient ONLY.
+- React renders:
+    * Doctor consultation report with diagnosis & vitals.
+    * Diagnostic lab findings with reference ranges.
+    * Official printable digital prescription pass with doctor signature stamp & QR watermark.
