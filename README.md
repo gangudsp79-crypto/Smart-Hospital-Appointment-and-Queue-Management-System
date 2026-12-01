@@ -105,29 +105,16 @@ Client runs on: **`http://localhost:5173`**
    - 🗺️ **System Flow Visualizer**: View the live telemetry map illustrating how data flows between actors with zero data cross-contamination.
    - Back in **Patient Portal**: Open the **"My Health Records & Prescriptions"** tab to view your doctor notes, lab findings, and printable official prescription receipt.
 
-## Free deployment (Vercel + MongoDB Atlas)
+## Free frontend demo deployment (Vercel)
 
-The project is configured for Vercel Hobby hosting with separate Vite and
-Express services routed under one domain. The API connects to MongoDB Atlas,
-which offers a free shared database tier subject to its current limits.
+The `client` is configured as a static Vite demo for Vercel Hobby. It does not
+need a backend, database, OAuth credentials, or paid hosting:
 
-1. Import this GitHub repository into Vercel and keep the repository root as
-   the project root. Build, install, and output settings are in `vercel.json`.
-2. In Vercel project settings, add these environment variables for the
-   Production environment (and Preview if you use preview deployments):
-   - `MONGO_URI`: the MongoDB Atlas connection URI.
-   - `JWT_SECRET`: a randomly generated, private signing secret.
-   - `GOOGLE_CLIENT_ID`: the Google OAuth web client ID used by the API.
-   - `VITE_GOOGLE_CLIENT_ID`: the same client ID for the frontend build.
-   - `NODE_ENV`: `production`.
-3. Configure MongoDB Atlas network access so Vercel can connect. Serverless
-   deployments may require allowing connections from changing IP addresses;
-   use a dedicated database user with a strong password and minimum privileges.
-4. Add the deployed `https://<your-project>.vercel.app` origin to the Google
-   OAuth client's authorized JavaScript origins, then redeploy.
-5. Verify `/api/health`, Google sign-in, and the patient, doctor, lab, and
-   pharmacy workflows.
+1. Import this GitHub repository into Vercel.
+2. Set **Root Directory** to `client` and choose the Vite preset.
+3. Keep the default Vite build command and output directory, then deploy.
 
-Never commit production credentials or use real patient information in this
-demo. Free-tier services have usage and availability limits and are not a
-substitute for a compliant production healthcare deployment.
+The production build enables local demo mode. The patient, doctor, lab, and
+pharmacy workflows use simulated data stored in the visitor's browser; no
+server requests or real accounts are used. This is for interview/demo display
+only, not for real patient data or clinical use. Free-tier usage limits apply.

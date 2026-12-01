@@ -190,44 +190,58 @@ export const LoginPage = ({ onDoctorLoginSuccess, onSwitchToDoctor }) => {
 
                                 {/* Google OAuth Login Container */}
                                 <div className="google-auth-box">
-                                    <div className="google-btn-wrapper">
-                                        {isGoogleConfigured ? (
-                                            <div className="google-oauth-widget-container">
-                                                <GoogleLogin
-                                                    onSuccess={handleGoogleSuccess}
-                                                    onError={handleGoogleFailure}
-                                                    shape="pill"
-                                                    theme="outline"
-                                                    size="large"
-                                                    text="continue_with"
-                                                    width="100%"
-                                                    logo_alignment="left"
-                                                    auto_select={false}
-                                                />
+                                    {import.meta.env.VITE_DEMO_MODE === "true" ? (
+                                        <div className="client-id-pending-card" role="status">
+                                            <div className="pending-badge">
+                                                <Sparkles size={16} className="text-sky-400" />
+                                                <span>Frontend Demo Mode</span>
                                             </div>
-                                        ) : (
-                                            /* Client ID pending state - as requested by user */
-                                            <div className="client-id-pending-card">
-                                                <div className="pending-badge">
-                                                    <Key size={16} className="text-sky-400" />
-                                                    <span>Google OAuth Ready</span>
+                                            <p className="pending-desc">
+                                                Sign-in and hospital workflows are simulated locally in this browser for interview preview.
+                                            </p>
+                                            <p className="pending-hint">
+                                                No account, server, or real patient data is used.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="google-btn-wrapper">
+                                            {isGoogleConfigured ? (
+                                                <div className="google-oauth-widget-container">
+                                                    <GoogleLogin
+                                                        onSuccess={handleGoogleSuccess}
+                                                        onError={handleGoogleFailure}
+                                                        shape="pill"
+                                                        theme="outline"
+                                                        size="large"
+                                                        text="continue_with"
+                                                        width="100%"
+                                                        logo_alignment="left"
+                                                        auto_select={false}
+                                                    />
                                                 </div>
-                                                <p className="pending-desc">
-                                                    <code>VITE_GOOGLE_CLIENT_ID</code> is awaiting your Google Web Client ID in <code>client/.env</code>.
-                                                </p>
-                                                <p className="pending-hint">
-                                                    Paste your Client ID into <code>client/.env</code> and <code>server/.env</code> to connect live Google Cloud accounts.
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
+                                            ) : (
+                                                <div className="client-id-pending-card">
+                                                    <div className="pending-badge">
+                                                        <Key size={16} className="text-sky-400" />
+                                                        <span>Google OAuth Ready</span>
+                                                    </div>
+                                                    <p className="pending-desc">
+                                                        <code>VITE_GOOGLE_CLIENT_ID</code> is awaiting your Google Web Client ID in <code>client/.env</code>.
+                                                    </p>
+                                                    <p className="pending-hint">
+                                                        Paste your Client ID into <code>client/.env</code> and <code>server/.env</code> to connect live Google Cloud accounts.
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
 
                                     {/* Instant One-Click Demo Patient Login Button */}
                                     <div className="demo-login-divider">
                                         <span>OR TEST IMMEDIATELY</span>
                                     </div>
 
-                                    <button 
+                                    <button
                                         className="btn-demo-patient"
                                         onClick={handleDemoPatientLogin}
                                         disabled={isLoading}
@@ -236,7 +250,7 @@ export const LoginPage = ({ onDoctorLoginSuccess, onSwitchToDoctor }) => {
                                         {isLoading ? (
                                             <>
                                                 <span className="mini-spinner" />
-                                                <span>Connecting to Patient Portal...</span>
+                                                <span>Loading Patient Portal...</span>
                                             </>
                                         ) : (
                                             <>

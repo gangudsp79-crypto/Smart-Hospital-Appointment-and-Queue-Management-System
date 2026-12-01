@@ -1,10 +1,16 @@
 // Smart Hospital API Service Layer
+import { demoApiRequest } from "./demoApi";
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
 /**
  * Standard HTTP Request Wrapper with Auth Token injection
  */
 export async function apiRequest(endpoint, options = {}) {
+    if (import.meta.env.VITE_DEMO_MODE === "true") {
+        return demoApiRequest(endpoint, options);
+    }
+
     const patientToken = localStorage.getItem("hospital_patient_token");
     const doctorToken = localStorage.getItem("smart_hospital_doctor_token");
     

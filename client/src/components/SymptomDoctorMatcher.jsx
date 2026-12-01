@@ -576,7 +576,7 @@ export const SymptomDoctorMatcher = ({
 
                             <button 
                                 type="button" 
-                                onClick={handleConfirmBooking}
+                                onClick={() => handleConfirmBooking()}
                                 className={`btn-confirm-appointment ${isBooking ? "loading" : ""}`}
                                 disabled={isBooking || selectedDoctor.isReady === false}
                             >
